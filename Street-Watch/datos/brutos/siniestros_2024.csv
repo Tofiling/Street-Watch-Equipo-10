@@ -1,0 +1,39 @@
+fecha,latitud,longitud,region,comuna,ruta,tipo_accidente,estado_atm,estado_cal,calzada,fallecidos,graves,menos_graves,leves
+2024-01-15,-33.4489,-70.6693,Región Metropolitana,Santiago,Ruta Central,Colisión,Despejado,Seco,Asfalto,0,1,2,3
+2024-01-20,-33.4569,-70.6783,Región Metropolitana,Providencia,Ruta Central,Atropello,Despejado,Seco,Asfalto,0,0,1,2
+2024-02-03,-33.4372,-70.6506,Región Metropolitana,Santiago,Ruta Sur,Colisión frontal,Nublado,Húmedo,Asfalto,1,2,1,0
+2024-02-10,-33.4691,-70.6924,Región Metropolitana,La Reina,Ruta Las Condes,Vuelco,Lluvia ligera,Mojado,Asfalto,0,1,3,2
+2024-02-18,-33.4260,-70.6437,Región Metropolitana,Santiago,Ruta Central,Choque objeto,Despejado,Seco,Concreto,0,0,1,1
+2024-03-05,-33.4489,-70.6693,Región Metropolitana,Santiago,Ruta Central,Colisión,Despejado,Seco,Asfalto,0,1,2,3
+2024-03-12,-33.4569,-70.6783,Región Metropolitana,Providencia,Ruta Central,Atropello,Despejado,Seco,Asfalto,0,0,1,2
+2024-03-22,-33.4372,-70.6506,Región Metropolitana,Santiago,Ruta Sur,Colisión frontal,Nublado,Húmedo,Asfalto,1,2,1,0
+2024-04-08,-33.4691,-70.6924,Región Metropolitana,La Reina,Ruta Las Condes,Vuelco,Lluvia ligera,Mojado,Asfalto,0,1,3,2
+2024-04-15,-33.4260,-70.6437,Región Metropolitana,Santiago,Ruta Central,Choque objeto,Despejado,Seco,Concreto,0,0,1,1
+2024-04-25,-33.4489,-70.6693,Región Metropolitana,Santiago,Ruta Central,Colisión,Despejado,Seco,Asfalto,0,1,2,3
+2024-05-02,-33.4569,-70.6783,Región Metropolitana,Providencia,Ruta Central,Atropello,Despejado,Seco,Asfalto,0,0,1,2
+2024-05-18,-33.4372,-70.6506,Región Metropolitana,Santiago,Ruta Sur,Colisión frontal,Nublado,Húmedo,Asfalto,1,2,1,0
+2024-05-28,-33.4691,-70.6924,Región Metropolitana,La Reina,Ruta Las Condes,Vuelco,Lluvia ligera,Mojado,Asfalto,0,1,3,2
+2024-06-05,-33.4260,-70.6437,Región Metropolitana,Santiago,Ruta Central,Choque objeto,Despejado,Seco,Concreto,0,0,1,1
+2024-06-12,-33.4489,-70.6693,Región Metropolitana,Santiago,Ruta Central,Colisión,Despejado,Seco,Asfalto,0,1,2,3
+2024-06-20,-33.4569,-70.6783,Región Metropolitana,Providencia,Ruta Central,Atropello,Despejado,Seco,Asfalto,0,0,1,2
+2024-06-30,-33.4372,-70.6506,Región Metropolitana,Santiago,Ruta Sur,Colisión frontal,Nublado,Húmedo,Asfalto,1,2,1,0
+2024-07-08,-33.4691,-70.6924,Región Metropolitana,La Reina,Ruta Las Condes,Vuelco,Lluvia ligera,Mojado,Asfalto,0,1,3,2
+2024-07-15,-33.4260,-70.6437,Región Metropolitana,Santiago,Ruta Central,Choque objeto,Despejado,Seco,Concreto,0,0,1,1
+2024-07-25,-33.4489,-70.6693,Región Metropolitana,Santiago,Ruta Central,Colisión,Despejado,Seco,Asfalto,0,1,2,3
+2024-08-02,-33.4569,-70.6783,Región Metropolitana,Providencia,Ruta Central,Atropello,Despejado,Seco,Asfalto,0,0,1,2
+2024-08-12,-33.4372,-70.6506,Región Metropolitana,Santiago,Ruta Sur,Colisión frontal,Nublado,Húmedo,Asfalto,1,2,1,0
+2024-08-22,-33.4691,-70.6924,Región Metropolitana,La Reina,Ruta Las Condes,Vuelco,Lluvia ligera,Mojado,Asfalto,0,1,3,2
+2024-09-01,-33.4260,-70.6437,Región Metropolitana,Santiago,Ruta Central,Choque objeto,Despejado,Seco,Concreto,0,0,1,1
+2024-09-10,-33.4489,-70.6693,Región Metropolitana,Santiago,Ruta Central,Colisión,Despejado,Seco,Asfalto,0,1,2,3
+2024-09-18,-33.4569,-70.6783,Región Metropolitana,Providencia,Ruta Central,Atropello,Despejado,Seco,Asfalto,0,0,1,2
+2024-09-28,-33.4372,-70.6506,Región Metropolitana,Santiago,Ruta Sur,Colisión frontal,Nublado,Húmedo,Asfalto,1,2,1,0
+2024-10-08,-33.4691,-70.6924,Región Metropolitana,La Reina,Ruta Las Condes,Vuelco,Lluvia ligera,Mojado,Asfalto,0,1,3,2
+2024-10-15,-33.4260,-70.6437,Región Metropolitana,Santiago,Ruta Central,Choque objeto,Despejado,Seco,Concreto,0,0,1,1
+2024-10-25,-33.4489,-70.6693,Región Metropolitana,Santiago,Ruta Central,Colisión,Despejado,Seco,Asfalto,0,1,2,3
+2024-11-02,-33.4569,-70.6783,Región Metropolitana,Providencia,Ruta Central,Atropello,Despejado,Seco,Asfalto,0,0,1,2
+2024-11-12,-33.4372,-70.6506,Región Metropolitana,Santiago,Ruta Sur,Colisión frontal,Nublado,Húmedo,Asfalto,1,2,1,0
+2024-11-22,-33.4691,-70.6924,Región Metropolitana,La Reina,Ruta Las Condes,Vuelco,Lluvia ligera,Mojado,Asfalto,0,1,3,2
+2024-12-01,-33.4260,-70.6437,Región Metropolitana,Santiago,Ruta Central,Choque objeto,Despejado,Seco,Concreto,0,0,1,1
+2024-12-10,-33.4489,-70.6693,Región Metropolitana,Santiago,Ruta Central,Colisión,Despejado,Seco,Asfalto,0,1,2,3
+2024-12-20,-33.4569,-70.6783,Región Metropolitana,Providencia,Ruta Central,Atropello,Despejado,Seco,Asfalto,0,0,1,2
+2024-12-28,-33.4372,-70.6506,Región Metropolitana,Santiago,Ruta Sur,Colisión frontal,Nublado,Húmedo,Asfalto,1,2,1,0

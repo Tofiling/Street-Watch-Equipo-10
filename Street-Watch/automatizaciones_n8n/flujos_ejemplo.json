@@ -1,0 +1,453 @@
+{
+  "name": "Flujos de Automatización Street Watch",
+  "description": "Flujos de ejemplo para automatización con n8n",
+  "version": "1.0.0",
+  "flows": [
+    {
+      "id": "validar_entrada_usuario",
+      "name": "Validar Entrada de Usuario",
+      "description": "Valida y procesa datos de entrada desde la aplicación móvil",
+      "active": true,
+      "nodes": [
+        {
+          "id": "webhook_entrada",
+          "name": "Webhook Entrada",
+          "type": "n8n-nodes-base.webhook",
+          "typeVersion": 1,
+          "position": [240, 300],
+          "parameters": {
+            "httpMethod": "POST",
+            "path": "validar_entrada",
+            "responseMode": "onReceived",
+            "options": {}
+          }
+        },
+        {
+          "id": "validar_datos",
+          "name": "Validar Datos",
+          "type": "n8n-nodes-base.function",
+          "typeVersion": 1,
+          "position": [460, 300],
+          "parameters": {
+            "functionCode": "// Validar datos de entrada\nconst datos = $input.first().json;\n\n// Validar campos obligatorios\nif (!datos.comuna || !datos.mes || !datos.ventana_dias) {\n  return [{\n    json: {\n      error: 'Campos obligatorios faltantes',\n      campos_requeridos: ['comuna', 'mes', 'ventana_dias'],\n      recibidos: Object.keys(datos)\n    },\n    error: true\n  }];\n}\n\n// Validar rangos\nif (datos.mes < 1 || datos.mes > 12) {\n  return [{\n    json: {\n      error: 'Mes inválido',\n      mensaje: 'El mes debe estar entre 1 y 12',\n      valor_recibido: datos.mes\n    },\n    error: true\n  }];\n}\n\nif (datos.ventana_dias < 1 || datos.ventana_dias > 365) {\n  return [{\n    json: {\n      error: 'Ventana de días inválida',\n      mensaje: 'La ventana debe estar entre 1 y 365 días',\n      valor_recibido: datos.ventana_dias\n    },\n    error: true\n  }];\n}\n\n// Sanitizar texto\nif (datos.comuna) {\n  datos.comuna = datos.comuna.trim().substring(0, 100);\n}\n\nif (datos.ruta) {\n  datos.ruta = datos.ruta.trim().substring(0, 100);\n}\n\n// Agregar timestamp\ndatos.timestamp_validacion = new Date().toISOString();\ndatos.validado = true;\n\nreturn [{\n  json: datos\n}];"
+          }
+        },
+        {
+          "id": "respuesta_validacion",
+          "name": "Respuesta Validación",
+          "type": "n8n-nodes-base.function",
+          "typeVersion": 1,
+          "position": [680, 300],
+          "parameters": {
+            "functionCode": "const datos = $input.first().json;\n\nif (datos.error) {\n  // Respuesta de error\n  return [{\n    json: {\n      statusCode: 400,\n      body: {\n        error: datos.error,\n        mensaje: datos.mensaje || 'Error de validación',\n        timestamp: new Date().toISOString()\n      }\n    }\n  }];\n} else {\n  // Respuesta de éxito\n  return [{\n    json: {\n      statusCode: 200,\n      body: {\n        mensaje: 'Datos validados exitosamente',\n        datos: datos,\n        timestamp: new Date().toISOString()\n      }\n    }\n  }];\n}"
+          }
+        },
+        {
+          "id": "respuesta_webhook",
+          "name": "Respuesta Webhook",
+          "type": "n8n-nodes-base.respondToWebhook",
+          "typeVersion": 1,
+          "position": [900, 300],
+          "parameters": {
+            "respondWith": "json",
+            "options": {}
+          }
+        }
+      ],
+      "connections": {
+        "webhook_entrada": {
+          "main": [
+            [
+              {
+                "node": "validar_datos",
+                "type": "main",
+                "index": 0
+              }
+            ]
+          ]
+        },
+        "validar_datos": {
+          "main": [
+            [
+              {
+                "node": "respuesta_validacion",
+                "type": "main",
+                "index": 0
+              }
+            ]
+          ]
+        },
+        "respuesta_validacion": {
+          "main": [
+            [
+              {
+                "node": "respuesta_webhook",
+                "type": "main",
+                "index": 0
+              }
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "id": "procesar_prediccion_asesor",
+      "name": "Procesar Predicción y Asesor",
+      "description": "Flujo completo que llama a la API de predicción y luego al asesor",
+      "active": true,
+      "nodes": [
+        {
+          "id": "webhook_prediccion",
+          "name": "Webhook Predicción",
+          "type": "n8n-nodes-base.webhook",
+          "typeVersion": 1,
+          "position": [240, 300],
+          "parameters": {
+            "httpMethod": "POST",
+            "path": "procesar_prediccion",
+            "responseMode": "onReceived",
+            "options": {}
+          }
+        },
+        {
+          "id": "llamar_api_predecir",
+          "name": "Llamar API Predecir",
+          "type": "n8n-nodes-base.httpRequest",
+          "typeVersion": 4,
+          "position": [460, 200],
+          "parameters": {
+            "url": "={{ $env.STREET_WATCH_API_URL || 'http://localhost:8000' }}/predecir",
+            "method": "POST",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "comuna": "={{ $json.comuna }}",
+              "ruta": "={{ $json.ruta || null }}",
+              "mes": "={{ $json.mes }}",
+              "ventana_dias": "={{ $json.ventana_dias }}"
+            },
+            "options": {}
+          }
+        },
+        {
+          "id": "procesar_respuesta_prediccion",
+          "name": "Procesar Respuesta Predicción",
+          "type": "n8n-nodes-base.function",
+          "typeVersion": 1,
+          "position": [680, 200],
+          "parameters": {
+            "functionCode": "const respuesta = $input.first().json;\nconst datos_originales = $('Webhook Prediccion').first().json;\n\nif (respuesta.error) {\n  return [{\n    json: {\n      error: 'Error en predicción',\n      detalle: respuesta.error,\n      datos_originales: datos_originales\n    },\n    error: true\n  }];\n}\n\n// Extraer datos relevantes\nconst puntaje_riesgo = respuesta.puntaje_riesgo;\nconst nivel_riesgo = respuesta.nivel_riesgo;\nconst factores = respuesta.factores || [];\n\n// Construir contexto para asesor\nconst contexto = `Análisis de riesgo en ${datos_originales.comuna}`;\nif (datos_originales.ruta) {\n  contexto += `, ruta ${datos_originales.ruta}`;\n}\ncontexto += `. Nivel de riesgo: ${nivel_riesgo} (${(puntaje_riesgo * 100).toFixed(1)}%).`;\n\nif (factores.length > 0) {\n  contexto += ' Factores principales: ' + factores.slice(0, 3).map(f => f.caracteristica).join(', ');\n}\n\nreturn [{\n  json: {\n    prediccion: respuesta,\n    datos_asesor: {\n      puntaje_riesgo: puntaje_riesgo,\n      contexto: contexto,\n      restricciones: {\n        presupuesto_maximo: datos_originales.presupuesto_maximo || 5000000,\n        plazo_meses: datos_originales.plazo_meses || 6,\n        prioridad: 'impacto'\n      }\n    },\n    timestamp: new Date().toISOString()\n  }\n}];"
+          }
+        },
+        {
+          "id": "llamar_api_asesor",
+          "name": "Llamar API Asesor",
+          "type": "n8n-nodes-base.httpRequest",
+          "typeVersion": 4,
+          "position": [460, 400],
+          "parameters": {
+            "url": "={{ $env.STREET_WATCH_API_URL || 'http://localhost:8000' }}/asesor",
+            "method": "POST",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": "={{ $json.datos_asesor }}",
+            "options": {}
+          }
+        },
+        {
+          "id": "combinar_respuestas",
+          "name": "Combinar Respuestas",
+          "type": "n8n-nodes-base.function",
+          "typeVersion": 1,
+          "position": [680, 400],
+          "parameters": {
+            "functionCode": "const prediccion = $('Procesar Respuesta Predicción').first().json.prediccion;\nconst asesor = $input.first().json;\n\nif (asesor.error) {\n  return [{\n    json: {\n      error: 'Error en asesoramiento',\n      detalle: asesor.error,\n      prediccion: prediccion,\n      timestamp: new Date().toISOString()\n    },\n    error: true\n  }];\n}\n\n// Combinar respuestas\nconst respuesta_completa = {\n  prediccion: prediccion,\n  asesoramiento: asesor,\n  resumen: {\n    puntaje_riesgo: prediccion.puntaje_riesgo,\n    nivel_riesgo: prediccion.nivel_riesgo,\n    medidas_sugeridas: asesor.medidas ? asesor.medidas.length : 0,\n    citas_generadas: asesor.citas ? asesor.citas.length : 0,\n    url_pdf: asesor.url_pdf\n  },\n  timestamp: new Date().toISOString()\n};\n\nreturn [{\n  json: respuesta_completa\n}];"
+          }
+        },
+        {
+          "id": "respuesta_final",
+          "name": "Respuesta Final",
+          "type": "n8n-nodes-base.respondToWebhook",
+          "typeVersion": 1,
+          "position": [900, 300],
+          "parameters": {
+            "respondWith": "json",
+            "options": {}
+          }
+        }
+      ],
+      "connections": {
+        "webhook_prediccion": {
+          "main": [
+            [
+              {
+                "node": "llamar_api_predecir",
+                "type": "main",
+                "index": 0
+              }
+            ]
+          ]
+        },
+        "llamar_api_predecir": {
+          "main": [
+            [
+              {
+                "node": "procesar_respuesta_prediccion",
+                "type": "main",
+                "index": 0
+              }
+            ]
+          ]
+        },
+        "procesar_respuesta_prediccion": {
+          "main": [
+            [
+              {
+                "node": "llamar_api_asesor",
+                "type": "main",
+                "index": 0
+              }
+            ]
+          ]
+        },
+        "llamar_api_asesor": {
+          "main": [
+            [
+              {
+                "node": "combinar_respuestas",
+                "type": "main",
+                "index": 0
+              }
+            ]
+          ]
+        },
+        "combinar_respuestas": {
+          "main": [
+            [
+              {
+                "node": "respuesta_final",
+                "type": "main",
+                "index": 0
+              }
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "id": "enviar_correo_recomendaciones",
+      "name": "Enviar Correo Recomendaciones",
+      "description": "Envía correo electrónico con PDF de recomendaciones adjunto",
+      "active": true,
+      "nodes": [
+        {
+          "id": "webhook_correo",
+          "name": "Webhook Correo",
+          "type": "n8n-nodes-base.webhook",
+          "typeVersion": 1,
+          "position": [240, 300],
+          "parameters": {
+            "httpMethod": "POST",
+            "path": "enviar_correo",
+            "responseMode": "onReceived",
+            "options": {}
+          }
+        },
+        {
+          "id": "validar_datos_correo",
+          "name": "Validar Datos Correo",
+          "type": "n8n-nodes-base.function",
+          "typeVersion": 1,
+          "position": [460, 300],
+          "parameters": {
+            "functionCode": "const datos = $input.first().json;\n\n// Validar email\nif (!datos.email_destino) {\n  return [{\n    json: {\n      error: 'Email de destino es obligatorio',\n      campo: 'email_destino'\n    },\n    error: true\n  }];\n}\n\n// Validar formato de email (simple)\nconst emailRegex = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;\nif (!emailRegex.test(datos.email_destino)) {\n  return [{\n    json: {\n      error: 'Formato de email inválido',\n      email: datos.email_destino\n    },\n    error: true\n  }];\n}\n\n// Validar que haya datos de recomendaciones\nif (!datos.asesoramiento || !datos.asesoramiento.medidas) {\n  return [{\n    json: {\n      error: 'No hay recomendaciones para enviar',\n      mensaje: 'El objeto asesoramiento con medidas es requerido'\n    },\n    error: true\n  }];\n}\n\nreturn [{\n  json: {\n    email_destino: datos.email_destino,\n    asesoramiento: datos.asesoramiento,\n    asunto: datos.asunto || 'Recomendaciones de Seguridad Vial - Street Watch',\n    mensaje_personalizado: datos.mensaje_personalizado || '',\n    timestamp: new Date().toISOString()\n  }\n}];"
+          }
+        },
+        {
+          "id": "construir_correo",
+          "name": "Construir Correo",
+          "type": "n8n-nodes-base.function",
+          "typeVersion": 1,
+          "position": [680, 300],
+          "parameters": {
+            "functionCode": "const datos = $input.first().json;\nconst asesoramiento = datos.asesoramiento;\n\n// Construir asunto\nconst asunto = datos.asunto;\n\n// Construir cuerpo del correo\nlet cuerpo = `\nEstimado/a usuario/a,\n\nLe enviamos las recomendaciones de seguridad vial generadas por Street Watch.\n\n## RESUMEN EJECUTIVO\n${asesoramiento.plan.resumen_ejecutivo}\n\n**Nivel de Riesgo:** ${asesoramiento.plan.nivel_riesgo.toUpperCase()}\n**Prioridad:** ${asesoramiento.plan.prioridad.toUpperCase()}\n**Puntaje de Riesgo:** ${(datos.asesoramiento.datos_asesor?.puntaje_riesgo * 100 || 0).toFixed(1)}%\n\n## MEDIDAS SUGERIDAS\n`;\n\n// Agregar medidas\nif (asesoramiento.medidas && asesoramiento.medidas.length > 0) {\n  asesoramiento.medidas.forEach((medida, index) => {\n    cuerpo += `\n${index + 1}. **${medida.descripcion}**\n`;\n    cuerpo += `   - Tipo: ${medida.tipo}\n`;\n    cuerpo += `   - Impacto: ${medida.impacto}\n`;\n    cuerpo += `   - Plazo: ${medida.plazo}\n`;\n    cuerpo += `   - Costo estimado: ${medida.costo_estimado}\n`;\n    cuerpo += `   - Responsable: ${medida.responsable}\n`;\n  });\n}\n\ncuerpo += `\n## REFERENCIAS\n`;\n\n// Agregar citas\nif (asesoramiento.citas && asesoramiento.citas.length > 0) {\n  asesoramiento.citas.forEach((cita, index) => {\n    cuerpo += `\n${index + 1}. **${cita.fuente}** - ${cita.seccion}\n`;\n    cuerpo += `   ${cita.texto_relevante}\n`;\n  });\n}\n\ncuerpo += `\n## INFORMACIÓN ADICIONAL\n`;\n\ncuerpo += `- Fecha de generación: ${new Date().toLocaleDateString('es-CL')}\n`;\ncuerpo += `- Sistema: Street Watch v1.0\n`;\ncuerpo += `- Más información: https://street-watch.cl\n`;\n\nif (datos.mensaje_personalizado) {\n  cuerpo += `\n## MENSAJE PERSONALIZADO\n${datos.mensaje_personalizado}\n`;\n}\n\ncuerpo += `\n---\n*Este correo fue generado automáticamente por Street Watch - Sistema de Predicción de Riesgo Vial*\n`;\n\nreturn [{\n  json: {\n    para: datos.email_destino,\n    asunto: asunto,\n    cuerpo: cuerpo,\n    url_pdf: asesoramiento.url_pdf,\n    adjuntos: asesoramiento.url_pdf ? [{\n      nombre: `plan_accion_${new Date().toISOString().split('T')[0]}.pdf`,\n      url: `${$env.STREET_WATCH_API_URL || 'http://localhost:8000'}${asesoramiento.url_pdf}`\n    }] : [],\n    timestamp: datos.timestamp\n  }\n}];"
+          }
+        },
+        {
+          "id": "enviar_correo",
+          "name": "Enviar Correo",
+          "type": "n8n-nodes-base.emailSend",
+          "typeVersion": 2,
+          "position": [900, 300],
+          "parameters": {
+            "fromEmail": "={{ $env.EMAIL_FROM || 'noreply@street-watch.cl' }}",
+            "toEmail": "={{ $json.para }}",
+            "subject": "={{ $json.asunto }}",
+            "text": "={{ $json.cuerpo }}",
+            "attachments": "={{ $json.adjuntos }}",
+            "options": {
+              "allowUnauthorizedCerts": true\n            }\n          }\n        },
+        {
+          "id": "respuesta_correo",
+          "name": "Respuesta Correo",
+          "type": "n8n-nodes-base.respondToWebhook",
+          "typeVersion": 1,
+          "position": [1120, 300],
+          "parameters": {
+            "respondWith": "json",
+            "options": {}
+          }
+        }
+      ],
+      "connections": {
+        "webhook_correo": {
+          "main": [
+            [
+              {
+                "node": "validar_datos_correo",
+                "type": "main",
+                "index": 0
+              }
+            ]
+          ]
+        },
+        "validar_datos_correo": {
+          "main": [
+            [
+              {
+                "node": "construir_correo",
+                "type": "main",
+                "index": 0
+              }
+            ]
+          ]
+        },
+        "construir_correo": {
+          "main": [
+            [
+              {
+                "node": "enviar_correo",
+                "type": "main",
+                "index": 0
+              }
+            ]
+          ]
+        },
+        "enviar_correo": {
+          "main": [
+            [
+              {
+                "node": "respuesta_correo",
+                "type": "main",
+                "index": 0
+              }
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "id": "monitoreo_salud_api",
+      "name": "Monitoreo Salud API",
+      "description": "Monitorea el estado de la API Street Watch y envía alertas",
+      "active": true,
+      "nodes": [
+        {
+          "id": "trigger_cron",
+          "name": "Trigger Cron",
+          "type": "n8n-nodes-base.cron",
+          "typeVersion": 1,
+          "position": [240, 300],
+          "parameters": {
+            "cronExpression": "*/5 * * * *",
+            "timezone": "America/Santiago"
+          }
+        },
+        {
+          "id": "verificar_salud",
+          "name": "Verificar Salud",
+          "type": "n8n-nodes-base.httpRequest",
+          "typeVersion": 4,
+          "position": [460, 300],
+          "parameters": {
+            "url": "={{ $env.STREET_WATCH_API_URL || 'http://localhost:8000' }}/salud",
+            "method": "GET",
+            "options": {
+              "timeout": 10000\n            }\n          }\n        },
+        {
+          "id": "evaluar_respuesta",
+          "name": "Evaluar Respuesta",
+          "type": "n8n-nodes-base.function",
+          "typeVersion": 1,
+          "position": [680, 300],
+          "parameters": {
+            "functionCode": "const respuesta = $input.first().json;\nconst timestamp = new Date().toISOString();\n\nif (respuesta.error || respuesta.status >= 400) {\n  // API no está saludable\n  return [{\n    json: {\n      estado: 'crítico',\n      mensaje: 'API no responde correctamente',\n      error: respuesta.error || `HTTP ${respuesta.status}`,\n      timestamp: timestamp,\n      necesita_alerta: true\n    }\n  }];\n}\n\n// Verificar servicios específicos\nconst servicios = respuesta.servicios || {};\nconst servicios_criticos = ['modelo_ml', 'base_conocimiento'];\nlet servicios_caídos = [];\n\nfor (const servicio of servicios_criticos) {\n  if (!servicios[servicio] || servicios[servicio] === 'no operativo') {\n    servicios_caídos.push(servicio);\n  }\n}\n\nif (servicios_caídos.length > 0) {\n  return [{\n    json: {\n      estado: 'advertencia',\n      mensaje: `Servicios críticos caídos: ${servicios_caídos.join(', ')}`,\n      servicios_caídos: servicios_caídos,\n      timestamp: timestamp,\n      necesita_alerta: true\n    }\n  }];\n}\n\n// Todo está bien\nreturn [{\n  json: {\n    estado: 'saludable',\n    mensaje: 'API funcionando correctamente',\n    servicios: servicios,\n    timestamp: timestamp,\n    necesita_alerta: false\n  }\n}];"
+          }
+        },
+        {
+          "id": "guardar_log",
+          "name": "Guardar Log",
+          "type": "n8n-nodes-base.function",
+          "typeVersion": 1,
+          "position": [900, 200],
+          "parameters": {
+            "functionCode": "const datos = $input.first().json;\n\n// Guardar en log (simulado)\nconst log_entry = {\n  timestamp: datos.timestamp,\n  estado: datos.estado,\n  mensaje: datos.mensaje,\n  servicios_caídos: datos.servicios_caídos || [],\n  nivel: datos.necesita_alerta ? 'ALERTA' : 'INFO'\n};\n\nconsole.log('LOG:', JSON.stringify(log_entry, null, 2));\n\nreturn [{\n  json: {\n    ...datos,\n    log_guardado: true\n  }\n}];"
+          }
+        },
+        {
+          "id": "verificar_alerta",
+          "name": "Verificar Alerta",
+          "type": "n8n-nodes-base.if",
+          "typeVersion": 1,
+          "position": [900, 400],
+          "parameters": {
+            "conditions": {\n              "options": {\n                "caseSensitive": true,\n                "leftValue": "",\n                "typeValidation": "strict"\n              },\n              "conditions": [\n                {\n                  "id": "1a1a1a1a-1a1a-1a1a-1a1a-1a1a1a1a1a1a",\n                  "leftValue": "={{ $json.necesita_alerta }}",\n                  "rightValue": true,\n                  "operator": {\n                    "type": "boolean",\n                    "operation": "equal"\n                  }\n                }\n              ],\n              "combinator": "and"\n            }\n          }\n        },
+        {
+          "id": "enviar_alerta",
+          "name": "Enviar Alerta",
+          "type": "n8n-nodes-base.emailSend",
+          "typeVersion": 2,
+          "position": [1120, 300],
+          "parameters": {
+            "fromEmail": "={{ $env.EMAIL_FROM || 'alerts@street-watch.cl' }}",
+            "toEmail": "={{ $env.EMAIL_ALERTS || 'admin@street-watch.cl' }}",
+            "subject": "Alerta Street Watch - {{ $json.estado.toUpperCase() }}",
+            "text": "Alerta del sistema Street Watch\n\nEstado: {{ $json.estado }}\nMensaje: {{ $json.mensaje }}\nTimestamp: {{ $json.timestamp }}\n\nServicios caídos: {{ $json.servicios_caídos.join(', ') || 'Ninguno' }}\n\nPor favor, revise el estado del sistema a la brevedad.",
+            "options": {}
+          }
+        }
+      ],
+      "connections": {
+        "trigger_cron": {
+          "main": [
+            [
+              {
+                "node": "verificar_salud",
+                "type": "main",
+                "index": 0
+              }
+            ]
+          ]
+        },
+        "verificar_salud": {
+          "main": [
+            [
+              {
+                "node": "evaluar_respuesta",
+                "type": "main",
+                "index": 0
+              }
+            ]
+          ]
+        },
+        "evaluar_respuesta": {
+          "main": [
+            [
+              {
+                "node": "guardar_log",
+                "type": "main",
+                "index": 0
+              },
+              {\n                \"node\": \"verificar_alerta\",\n                \"type\": \"main\",\n                \"index\": 0\n              }\n            ]\n          ]\n        },\n        \"verificar_alerta\": {\n          \"main\": [\n            [\n              {\n                \"node\": \"enviar_alerta\",\n                \"type\": \"main\",\n                \"index\": 0\n              }\n            ]\n          ]\n        }\n      }\n    }\n  ],\n  \"settings\": {\n    \"executionOrder\": \"v1\"\n  },\n  \"staticData\": null,\n  \"tags\": [\n    {\n      \"createdAt\": \"2024-07-15T10:00:00.000Z\",\n      \"updatedAt\": \"2024-07-15T10:00:00.000Z\",\n      \"id\": \"1\",\n      \"name\": \"Street Watch\"\n    }\n  ],\n  \"triggerCount\": 0,\n  \"updatedAt\": \"2024-07-15T10:00:00.000Z\",\n  \"versionId\": \"1\"\n}

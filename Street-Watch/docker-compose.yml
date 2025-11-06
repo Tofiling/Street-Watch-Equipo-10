@@ -1,0 +1,80 @@
+version: '3.8'
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${PUERTO_API:-8000}:8000"
+    environment:
+      - ENTORNO=${ENTORNO:-produccion}
+      - ORIGENES_PERMITIDOS=${ORIGENES_PERMITIDOS:-http://localhost:19006, http://localhost:8000}
+      - RUTA_DATOS=${RUTA_DATOS:-./datos}
+      - RUTA_CONOCIMIENTO=${RUTA_CONOCIMIENTO:-./conocimiento}
+      - CLAVE_OPENAI=${CLAVE_OPENAI}
+      - NOMBRE_MODELO_CHAT=${NOMBRE_MODELO_CHAT}
+      - NOMBRE_MODELO_EMBEDDINGS=${NOMBRE_MODELO_EMBEDDINGS}
+      - ALMACEN_EMBEDDINGS=${ALMACEN_EMBEDDINGS}
+      - TAMANO_CHUNK=${TAMANO_CHUNK:-700}
+      - SOLAPE_CHUNK=${SOLAPE_CHUNK:-120}
+      - CARPETA_PDF=${CARPETA_PDF}
+      - NIVEL_LOG=${NIVEL_LOG:-INFO}
+      - CORS_HABILITADO=${CORS_HABILITADO:-true}
+      - TAMANO_MAX_SOLICITUD_MB=${TAMANO_MAX_SOLICITUD_MB:-10}
+    volumes:
+      - ./datos:/app/datos:ro
+      - ./conocimiento:/app/conocimiento:ro
+      - ./api/almacen_vectores.faiss:/app/almacen_vectores.faiss
+      - ./api/pdf:/app/pdf
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/salud"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+  migraciones:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      - ENTORNO=${ENTORNO:-produccion}
+      - RUTA_CONOCIMIENTO=${RUTA_CONOCIMIENTO:-./conocimiento}
+      - ALMACEN_EMBEDDINGS=${ALMACEN_EMBEDDINGS}
+      - TAMANO_CHUNK=${TAMANO_CHUNK:-700}
+      - SOLAPE_CHUNK=${SOLAPE_CHUNK:-120}
+      - CLAVE_OPENAI=${CLAVE_OPENAI}
+      - NOMBRE_MODELO_EMBEDDINGS=${NOMBRE_MODELO_EMBEDDINGS}
+    volumes:
+      - ./conocimiento:/app/conocimiento:ro
+      - ./api/almacen_vectores.faiss:/app/almacen_vectores.faiss
+    command: python -c "
+import asyncio
+from api.servicio_embeddings import ServicioEmbeddings
+from api.servicio_busqueda_conocimiento import ServicioBusquedaConocimiento
+
+async def construir_indices():
+    servicio_busqueda = ServicioBusquedaConocimiento()
+    documentos = await servicio_busqueda.cargar_documentos()
+    servicio_embeddings = ServicioEmbeddings()
+    await servicio_embeddings.construir_indice(documentos)
+    print('Índices construidos exitosamente')
+
+asyncio.run(construir_indices())
+"
+    restart: "no"
+
+  # app_movil:
+  #   build:
+  #     context: ./aplicacion_movil
+  #   ports:
+  #     - "19006:19006"
+  #   environment:
+  #     - EXPO_PUBLIC_URL_API=http://api:8000
+  #   depends_on:
+  #     - api
+  #   restart: unless-stopped

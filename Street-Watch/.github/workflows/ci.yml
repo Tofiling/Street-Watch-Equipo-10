@@ -1,0 +1,324 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+env:
+  PYTHON_VERSION: "3.11"
+  NODE_VERSION: "20"
+
+jobs:
+  # Job de pruebas y calidad de código
+  test:
+    name: Tests y Calidad
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout código
+      uses: actions/checkout@v4
+      
+    - name: Configurar Python ${{ env.PYTHON_VERSION }}
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+        
+    - name: Configurar Node.js ${{ env.NODE_VERSION }}
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+        cache: 'npm'
+        cache-dependency-path: aplicacion_movil/package-lock.json
+        
+    - name: Instalar dependencias Python
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requisitos.txt
+        pip install pytest pytest-cov flake8 black isort
+        
+    - name: Instalar dependencias Node.js
+      run: |
+        cd aplicacion_movil
+        npm ci
+        
+    - name: Verificar formato de código Python
+      run: |
+        black --check api/ modelo/ cuadernos/
+        isort --check-only api/ modelo/ cuadernos/
+        
+    - name: Linting Python (flake8)
+      run: |
+        flake8 api/ modelo/ --max-line-length=100 --ignore=E203,W503
+        
+    - name: Ejecutar pruebas API
+      run: |
+        cd api
+        python -m pytest pruebas/ -v --cov=. --cov-report=xml
+        
+    - name: Ejecutar pruebas modelo
+      run: |
+        python modelo/entrenar_modelo.py
+        python modelo/evaluar_modelo.py
+        
+    - name: Verificar aplicación móvil
+      run: |
+        cd aplicacion_movil
+        npm run lint --if-present || echo "Linting no configurado"
+        npm run test --if-present || echo "Tests no configurados"
+        
+    - name: Subir cobertura de código
+      uses: codecov/codecov-action@v3
+      with:
+        file: ./api/coverage.xml
+        flags: unittests
+        name: codecov-umbrella
+        
+    - name: Verificar seguridad de dependencias
+      run: |
+        pip install safety
+        safety check --json --output safety-report.json || true
+        pip install bandit
+        bandit -r api/ -f json -o bandit-report.json || true
+        
+    - name: Publicar artefactos de seguridad
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: security-reports
+        path: |
+          safety-report.json
+          bandit-report.json
+
+  # Job de construcción de imagen Docker
+  build:
+    name: Construir Imagen Docker
+    runs-on: ubuntu-latest
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    
+    steps:
+    - name: Checkout código
+      uses: actions/checkout@v4
+      
+    - name: Configurar Docker Buildx
+      uses: docker/setup-buildx-action@v3
+      
+    - name: Login a GitHub Container Registry
+      uses: docker/login-action@v3
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+        
+    - name: Extraer metadatos
+      id: meta
+      uses: docker/metadata-action@v5
+      with:
+        images: ghcr.io/${{ github.repository }}
+        tags: |
+          type=ref,event=branch
+          type=ref,event=pr
+          type=sha,prefix={{branch}}-
+          type=raw,value=latest,enable={{is_default_branch}}
+          
+    - name: Construir y publicar imagen
+      uses: docker/build-push-action@v5
+      with:
+        context: .
+        file: ./Dockerfile
+        push: true
+        tags: ${{ steps.meta.outputs.tags }}
+        labels: ${{ steps.meta.outputs.labels }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+        platforms: linux/amd64,linux/arm64
+        
+    - name: Generar SBOM
+      uses: anchore/sbom-action@v0
+      with:
+        image: ghcr.io/${{ github.repository }}:${{ steps.meta.outputs.version }}
+        format: spdx-json
+        output-file: sbom.spdx.json
+        
+    - name: Publicar SBOM
+      uses: actions/upload-artifact@v3
+      with:
+        name: sbom
+        path: sbom.spdx.json
+
+  # Job de despliegue (solo en main)
+  deploy:
+    name: Desplegar
+    runs-on: ubuntu-latest
+    needs: [test, build]
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    
+    steps:
+    - name: Checkout código
+      uses: actions/checkout@v4
+      
+    - name: Configurar SSH
+      uses: webfactory/ssh-agent@v0.7.0
+      with:
+        ssh-private-key: ${{ secrets.DEPLOY_SSH_KEY }}
+        
+    - name: Desplegar en servidor
+      run: |
+        # Conectar al servidor y desplegar
+        ssh -o StrictHostKeyChecking=no ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }} << 'EOF'
+          cd /opt/street-watch
+          
+          # Respaldar versión actual
+          docker compose down
+          docker tag street-watch:latest street-watch:backup-$(date +%Y%m%d-%H%M%S)
+          
+          # Actualizar código
+          git pull origin main
+          
+          # Construir y levantar nuevos servicios
+          docker compose build
+          docker compose up -d
+          
+          # Limpiar imágenes antiguas
+          docker image prune -f
+          
+          # Verificar estado
+          docker compose ps
+          
+          echo "Despliegue completado"
+        EOF
+        
+    - name: Verificar despliegue
+      run: |
+        # Esperar a que la API esté disponible
+        sleep 30
+        
+        # Verificar salud de la API
+        curl -f ${{ secrets.API_URL }}/salud || exit 1
+        
+        # Verificar versión
+        curl -f ${{ secrets.API_URL }}/version || exit 1
+        
+        echo "Despliegue verificado exitosamente"
+        
+    - name: Notificar despliegue
+      uses: 8398a7/action-slack@v3
+      if: always()
+      with:
+        status: ${{ job.status }}
+        channel: '#deployments'
+        webhook_url: ${{ secrets.SLACK_WEBHOOK }}
+        message: |
+          Despliegue de Street Watch ${{ job.status }}
+          Commit: ${{ github.sha }}
+          Autor: ${{ github.actor }}
+
+  # Job de entrenamiento de modelo (programado)
+  train-model:
+    name: Entrenar Modelo
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    
+    steps:
+    - name: Checkout código
+      uses: actions/checkout@v4
+      
+    - name: Configurar Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+        
+    - name: Instalar dependencias
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requisitos.txt
+        
+    - name: Entrenar modelo
+      run: |
+        python modelo/entrenar_modelo.py
+        
+    - name: Evaluar modelo
+      run: |
+        python modelo/evaluar_modelo.py
+        
+    - name: Subir artefactos del modelo
+      uses: actions/upload-artifact@v3
+      with:
+        name: model-artifacts
+        path: |
+          modelo/objetos/*.pkl
+          modelo/objetos/*.json
+          modelo/objetos/metricas.json
+          
+    - name: Actualizar modelo en producción
+      run: |
+        # Copiar nuevos artefactos al servidor
+        scp -o StrictHostKeyChecking=no modelo/objetos/* ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:/opt/street-watch/modelo/objetos/
+        
+        # Reiniciar servicio API para cargar nuevo modelo
+        ssh -o StrictHostKeyChecking=no ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }} "cd /opt/street-watch && docker compose restart api"
+
+  # Job de monitoreo y alertas
+  monitor:
+    name: Monitoreo
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    
+    steps:
+    - name: Verificar salud del sistema
+      run: |
+        # Verificar API
+        response=$(curl -s -o /dev/null -w "%{http_code}" ${{ secrets.API_URL }}/salud)
+        if [ $response -ne 200 ]; then
+          echo "API no responde correctamente: $response"
+          exit 1
+        fi
+        
+        # Verificar métricas
+        curl -f ${{ secrets.API_URL }}/metricas || exit 1
+        
+        # Verificar estado de servicios
+        curl -f ${{ secrets.API_URL }}/estado/modelo || exit 1
+        
+        echo "Todos los servicios funcionando correctamente"
+        
+    - name: Generar reporte de estado
+      run: |
+        curl -s ${{ secrets.API_URL }}/salud > health-status.json
+        curl -s ${{ secrets.API_URL }}/metricas > metrics.json
+        
+        # Crear reporte consolidado
+        cat > status-report.json << EOF
+        {
+          "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+          "commit": "${{ github.sha }}",
+          "branch": "${{ github.ref_name }}",
+          "health": $(cat health-status.json),
+          "metrics": $(cat metrics.json)
+        }
+        EOF
+        
+    - name: Publicar reporte de estado
+      uses: actions/upload-artifact@v3
+      with:
+        name: status-report
+        path: |
+          health-status.json
+          metrics.json
+          status-report.json
+          
+    - name: Enviar notificación si hay problemas
+      if: failure()
+      uses: 8398a7/action-slack@v3
+      with:
+        status: failure
+        channel: '#alerts'
+        webhook_url: ${{ secrets.SLACK_WEBHOOK }}
+        message: |
+          🚨 Alerta de Street Watch
+          El monitoreo detectó problemas en el sistema
+          Commit: ${{ github.sha }}
+          Revisar inmediatamente

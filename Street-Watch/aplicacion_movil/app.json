@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "Street Watch",
+    "slug": "street-watch",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./recursos/icono.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./recursos/pantalla_carga.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.streetwatch.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./recursos/icono.png",
+        "backgroundColor": "#ffffff"
+      },
+      "package": "com.streetwatch.app"
+    },
+    "web": {
+      "favicon": "./recursos/icono.png"
+    },
+    "plugins": [
+      "expo-font"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "street-watch-project"
+      }
+    }
+  }
+}
