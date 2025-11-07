@@ -308,10 +308,10 @@ def registrar_prediccion(comuna: str, ruta: Optional[str], puntaje: float, facto
         "nivel_riesgo": "alto" if puntaje > 0.7 else "medio" if puntaje > 0.3 else "bajo"
     })
 
-def registrar_asesoramiento(puntaje: riesgo: float, medidas_count: int, citas_count: int):
+def registrar_asesoramiento(puntaje_riesgo: float, medidas_count: int, citas_count: int):
     """Registra asesoramiento realizado"""
     registrar_evento_negocio("asesoramiento_realizado", {
-        "puntaje_riesgo": puntaje,
+        "puntaje_riesgo": puntaje_riesgo,
         "medidas_sugeridas": medidas_count,
         "citas_generadas": citas_count
     })

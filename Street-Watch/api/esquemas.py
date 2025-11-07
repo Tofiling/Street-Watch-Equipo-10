@@ -249,3 +249,9 @@ class RespuestaBusqueda(BaseModel):
     resultados: List[ResultadoBusqueda] = Field(..., description="Resultados encontrados")
     total_resultados: int = Field(..., description="Total de resultados encontrados")
     tiempo_busqueda: float = Field(..., description="Tiempo de búsqueda en segundos")
+
+class FactorContribuyente(BaseModel):
+    """Describe un factor que influye en el nivel de riesgo."""
+    nombre: str                    # Ej: "Alta velocidad", "Iluminación deficiente"
+    importancia: float             # Peso relativo o score de impacto (0 a 1)
+    descripcion: Optional[str] = None  # Explicación legible del factor

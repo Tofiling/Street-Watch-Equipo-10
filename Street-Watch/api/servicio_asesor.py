@@ -8,17 +8,18 @@ from typing import List, Dict, Optional, Any
 from datetime import datetime
 import os
 
-from ZAI import ZAI
 
-from ..configuracion import obtener_configuracion
-from ..esquemas import (
+from api.configuracion import obtener_configuracion
+from api.esquemas import (
     PeticionAsesor, RespuestaAsesor, PlanAccion, MedidaSugerida, 
     CitaKB, RestriccionesPlan
 )
-from ..observabilidad import log_funcion, registrar_asesoramiento, logger
-from .servicio_busqueda_conocimiento import ServicioBusquedaConocimiento
-from .servicio_embeddings import ServicioEmbeddings
-from .servicio_pdf import ServicioPDF
+from api.observabilidad import logger, log_funcion, registrar_asesoramiento
+from api.servicio_busqueda_conocimiento import ServicioBusquedaConocimiento
+from api.servicio_embeddings import ServicioEmbeddings
+from api.servicio_pdf import ServicioPDF
+from openai import AsyncOpenAI
+
 
 config = obtener_configuracion()
 
@@ -36,7 +37,7 @@ class ServicioAsesor:
         """Inicializa cliente de OpenAI"""
         try:
             if config.tiene_openai:
-                self.zai_client = ZAI.create()
+                self.zai_client = AsyncOpenAI(api_key=config.CLAVE_OPENAI)
                 logger.info("Cliente OpenAI inicializado correctamente")
             else:
                 logger.warning("OpenAI no configurado, se usarán respuestas predefinidas")
@@ -197,9 +198,9 @@ Genera un plan de acción en formato JSON siguiendo exactamente la estructura es
 """
             
             # Llamar a OpenAI
-            completion = await self.zai_client.chat.completions.create({
-                "model": config.NOMBRE_MODELO_CHAT,
-                "messages": [
+            completion = await self.zai_client.chat.completions.create(
+                model=config.NOMBRE_MODELO_CHAT,
+                messages=[
                     {
                         "role": "system",
                         "content": "Eres un experto en seguridad vial que genera planes de acción estructurados en formato JSON."
@@ -209,9 +210,9 @@ Genera un plan de acción en formato JSON siguiendo exactamente la estructura es
                         "content": prompt_completo
                     }
                 ],
-                "temperature": 0.3,
-                "max_tokens": 2000
-            })
+                temperature=0.3,
+                max_tokens=2000,
+            )
             
             # Extraer y parsear respuesta
             respuesta_texto = completion.choices[0].message.content

@@ -4,7 +4,7 @@ Servicio de generación de PDF - Street Watch
 
 import os
 import asyncio
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
 from datetime import datetime
 from pathlib import Path
 from reportlab.lib.pagesizes import letter, A4
@@ -15,8 +15,8 @@ from reportlab.lib import colors
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 
-from ..configuracion import obtener_configuracion
-from ..observabilidad import logger
+from api.configuracion import obtener_configuracion
+from api.observabilidad import logger
 
 config = obtener_configuracion()
 

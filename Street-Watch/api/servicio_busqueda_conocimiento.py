@@ -8,9 +8,9 @@ from typing import List, Dict, Optional, Any
 from pathlib import Path
 import asyncio
 
-from ..configuracion import obtener_configuracion
-from ..esquemas import DocumentoConocimiento, ResultadoBusqueda, PeticionBusqueda, RespuestaBusqueda
-from ..observabilidad import logger
+from api.configuracion import obtener_configuracion
+from api.esquemas import DocumentoConocimiento, ResultadoBusqueda, PeticionBusqueda, RespuestaBusqueda
+from api.observabilidad import logger
 
 config = obtener_configuracion()
 

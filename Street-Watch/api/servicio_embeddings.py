@@ -5,67 +5,72 @@ Servicio de embeddings y búsqueda vectorial - Street Watch
 import os
 import pickle
 import asyncio
-from typing import List, Dict, Optional, Any, Tuple
-import numpy as np
+from typing import Optional, List, Any, Dict
 from pathlib import Path
 
-from ..configuracion import obtener_configuracion
-from ..observabilidad import logger
+import numpy as np
+
+from api.configuracion import obtener_configuracion
+from api.observabilidad import logger
+from openai import AsyncOpenAI
 
 config = obtener_configuracion()
 
+
+
 class ServicioEmbeddings:
-    """Servicio para manejo de embeddings y búsqueda vectorial"""
-    
+    """Servicio para manejo de embeddings y búsqueda vectorial."""
+
     def __init__(self):
         self.ruta_almacen = config.ALMACEN_EMBEDDINGS
         self.tamano_chunk = config.TAMANO_CHUNK
         self.solape_chunk = config.SOLAPE_CHUNK
-        self.indice_faiss = None
-        self.documentos_indexados = []
-        self.zai_client = None
+
+        self.indice_faiss: Optional[object] = None
+        self.documentos_indexados: List[dict] = []
+        self.zai_client: Optional[AsyncOpenAI] = None
+
         self._inicializar_openai()
         self._cargar_indice_existente()
-    
+
     def _inicializar_openai(self):
-        """Inicializa cliente de OpenAI para embeddings"""
-        
+        """
+        Inicializa cliente de OpenAI para embeddings.
+        Si no hay CLAVE_OPENAI configurada, funciona en modo demo sin romper.
+        """
         try:
-            if config.tiene_openai:
-                from ZAI import ZAI
-                self.zai_client = ZAI.create()
+            if getattr(config, "CLAVE_OPENAI", None):
+                self.zai_client = AsyncOpenAI(api_key=config.CLAVE_OPENAI)
                 logger.info("Cliente OpenAI para embeddings inicializado")
             else:
-                logger.warning("OpenAI no configurado para embeddings")
+                logger.warning("CLAVE_OPENAI no configurada; embeddings avanzados deshabilitados (modo demo).")
+                self.zai_client = None
         except Exception as e:
-            logger.error(f"Error inicializando OpenAI embeddings: {str(e)}")
+            logger.error(f"Error inicializando OpenAI embeddings: {e}")
             self.zai_client = None
-    
+
     def _cargar_indice_existente(self):
-        """Carga índice FAISS existente si está disponible"""
-        
+        """Carga índice FAISS existente si está disponible."""
         try:
             if os.path.exists(self.ruta_almacen):
-                # Cargar índice FAISS
                 import faiss
-                
+
                 self.indice_faiss = faiss.read_index(self.ruta_almacen)
-                
-                # Cargar metadatos
-                ruta_metadatos = self.ruta_almacen.replace('.faiss', '_metadatos.pkl')
+
+                ruta_metadatos = self.ruta_almacen.replace(".faiss", "_metadatos.pkl")
                 if os.path.exists(ruta_metadatos):
-                    with open(ruta_metadatos, 'rb') as f:
+                    with open(ruta_metadatos, "rb") as f:
                         metadatos = pickle.load(f)
-                        self.documentos_indexados = metadatos.get('documentos', [])
-                
-                logger.info(f"Índice cargado: {len(self.documentos_indexados)} documentos")
+                        self.documentos_indexados = metadatos.get("documentos", [])
+
+                logger.info(f"Índice cargado: {len(self.documentos_indexados)} documentos indexados")
             else:
-                logger.info("No existe índice FAISS, se creará cuando se construya")
-                
+                logger.info("No existe índice FAISS; se creará cuando se construya por primera vez.")
         except Exception as e:
-            logger.error(f"Error cargando índice existente: {str(e)}")
+            logger.error(f"Error cargando índice existente de embeddings: {e}")
             self.indice_faiss = None
             self.documentos_indexados = []
+
     
     async def construir_indice(self, documentos: List[Any]) -> bool:
         """Construye índice FAISS a partir de documentos"""
@@ -180,10 +185,10 @@ class ServicioEmbeddings:
                 batch = textos[i:i + batch_size]
                 
                 # Llamar a OpenAI para embeddings
-                batch_embeddings = await self.zai_client.embeddings.create({
-                    "model": config.NOMBRE_MODELO_EMBEDDINGS,
-                    "input": batch
-                })
+                batch_embeddings = await self.zai_client.embeddings.create(
+                    model=config.NOMBRE_MODELO_EMBEDDINGS,
+                    input=batch,
+                )
                 
                 # Extraer embeddings
                 for embedding in batch_embeddings.data:

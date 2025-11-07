@@ -7,6 +7,7 @@ from typing import List, Optional
 from pydantic import BaseSettings, validator
 from functools import lru_cache
 
+
 class Configuracion(BaseSettings):
     """Clase de configuración principal"""
     
@@ -45,8 +46,9 @@ class Configuracion(BaseSettings):
     RUTA_CARACTERISTICAS: str = "./modelo/objetos/caracteristicas.pkl"
     
     class Config:
-        env_file = ".env"
-        case_sensitive = True
+        env_file = "../.env"
+        env_file_encoding = "utf-8"
+
     
     @validator("ORIGENES_PERMITIDOS")
     def parse_origenes_permitidos(cls, v):
